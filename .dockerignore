@@ -1,0 +1,22 @@
+# Keep the build context to what the image build needs: package manifests,
+# package-lock.json, tsconfig.json, and src/.
+.git
+.github
+.gitignore
+node_modules
+dist
+test
+e2e
+examples
+docs
+samples
+coverage
+*.log
+specweaver-results.json
+
+# Editor and OS noise.
+.vscode
+.idea
+*.swp
+.DS_Store
+**/.DS_Store

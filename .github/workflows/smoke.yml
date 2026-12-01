@@ -28,8 +28,9 @@ jobs:
       - name: Check the CLI version
         run: |
           set -euo pipefail
+          expected="$(node -p "require('./package.json').version")"
           version="$(docker run --rm specweaver:dev --version)"
-          test "${version}" = "1.0.0"
+          test "${version}" = "${expected}"
           echo "specweaver ${version}"
 
       - name: Check the pinned k6 version

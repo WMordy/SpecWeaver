@@ -1,0 +1,169 @@
+name: Smoke
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container:
+    name: Container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t specweaver:dev .
+
+      - name: Check the CLI version
+        run: |
+          set -euo pipefail
+          version="$(docker run --rm specweaver:dev --version)"
+          test "${version}" = "1.0.0"
+          echo "specweaver ${version}"
+
+      - name: Check the pinned k6 version
+        run: |
+          set -euo pipefail
+          expected="$(sed -n 's/^ARG K6_VERSION=//p' Dockerfile | head -n1)"
+          test -n "${expected}"
+          actual="$(docker run --rm --entrypoint k6 specweaver:dev version)"
+          case "${actual}" in
+            "k6 ${expected} "*) ;;
+            *)
+              echo "::error::expected k6 ${expected}, got: ${actual}"
+              exit 1
+              ;;
+          esac
+          echo "${actual}"
+
+      - name: Start the POC API
+        run: |
+          set -euo pipefail
+          node examples/poc-api/server.js > "${RUNNER_TEMP}/poc-api.log" 2>&1 &
+          echo "$!" > "${RUNNER_TEMP}/poc-api.pid"
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+              echo "POC API ready after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::POC API did not become ready"
+          cat "${RUNNER_TEMP}/poc-api.log"
+          exit 1
+
+      - name: Run the container against the POC API
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/specweaver-out"
+          mkdir -p "${out}"
+          docker run --rm --network host \
+            -v "${PWD}:/work:ro" \
+            -v "${out}:/out" \
+            specweaver:dev \
+            --config examples/poc-api/specweaver.config.yaml \
+            --vus 1 --duration 2s \
+            --out /out/results.json
+
+      - name: Assert the container results
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (r.outcome !== "success") throw new Error(`outcome: ${r.outcome}`);
+            if (r.k6ExitCode !== 0) throw new Error(`k6 exit code: ${r.k6ExitCode}`);
+            if (Object.keys(r.checks).length !== 6) {
+              throw new Error(`expected 6 operations, got ${Object.keys(r.checks).length}`);
+            }
+            if (r.summary.checks.fail !== 0) throw new Error(`failed checks: ${r.summary.checks.fail}`);
+            console.log(`container results ok: ${Object.keys(r.checks).length} operations, ${r.summary.checks.pass} checks passed`);
+          ' "${RUNNER_TEMP}/specweaver-out/results.json"
+
+  action:
+    name: Composite action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Start the POC API
+        run: |
+          set -euo pipefail
+          node examples/poc-api/server.js > "${RUNNER_TEMP}/poc-api.log" 2>&1 &
+          echo "$!" > "${RUNNER_TEMP}/poc-api.pid"
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+              echo "POC API ready after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::POC API did not become ready"
+          cat "${RUNNER_TEMP}/poc-api.log"
+          exit 1
+
+      - name: Run the action
+        id: action
+        uses: ./
+        with:
+          config: examples/poc-api/specweaver.config.yaml
+          vus: "1"
+          duration: 2s
+          out: specweaver-action-results.json
+
+      - name: Assert the action outputs
+        env:
+          RESULTS_FILE: ${{ steps.action.outputs.results-file }}
+          CLI_VERSION: ${{ steps.action.outputs.specweaver-version }}
+        run: |
+          set -euo pipefail
+          test -f "${RESULTS_FILE}"
+          expected="$(node -p "require('./package.json').version")"
+          test "${CLI_VERSION}" = "${expected}"
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (r.outcome !== "success") throw new Error(`outcome: ${r.outcome}`);
+            if (Object.keys(r.checks).length !== 6) {
+              throw new Error(`expected 6 operations, got ${Object.keys(r.checks).length}`);
+            }
+            if (r.summary.checks.fail !== 0) throw new Error(`failed checks: ${r.summary.checks.fail}`);
+            console.log(`action results ok: ${r.summary.checks.pass} checks passed`);
+          ' "${RESULTS_FILE}"
+
+      - name: Install k6 for the skip-install case
+        uses: grafana/setup-k6-action@v1
+
+      - name: Run the action without installing k6
+        uses: ./
+        with:
+          config: examples/poc-api/specweaver.config.yaml
+          vus: "1"
+          duration: 2s
+          out: specweaver-action-no-k6-results.json
+          install-k6: "false"
+
+      - name: Assert the skip-install results
+        run: |
+          set -euo pipefail
+          test -f specweaver-action-no-k6-results.json
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (r.outcome !== "success") throw new Error(`outcome: ${r.outcome}`);
+            if (r.summary.checks.fail !== 0) throw new Error(`failed checks: ${r.summary.checks.fail}`);
+            console.log(`skip-install results ok: ${r.summary.checks.pass} checks passed`);
+          ' specweaver-action-no-k6-results.json

@@ -1,0 +1,142 @@
+# Run SpecWeaver without cloning or building it.
+#
+# Consumers must run actions/checkout before this action, because `config` and
+# the spec paths inside it are resolved relative to `working-directory`. The
+# action installs the released CLI tarball, so it needs no npm publishing.
+#
+# The action's outputs are absent when the run fails: the run step exits with
+# the CLI's non-zero status, and GitHub Actions stops before writing them.
+name: SpecWeaver
+
+description: Run a SpecWeaver load test against an OpenAPI definition.
+
+inputs:
+  config:
+    description: Path to the SpecWeaver YAML config, relative to working-directory unless absolute.
+    required: true
+  vus:
+    description: Number of virtual users; omit to use the config's load profile.
+    required: false
+    default: ""
+  duration:
+    description: Load-test duration (for example 30s); omit to use the config's load profile.
+    required: false
+    default: ""
+  out:
+    description: Results JSON path, relative to working-directory unless absolute; defaults to specweaver-results.json.
+    required: false
+    default: ""
+  fail-on-check-failure:
+    description: Exit non-zero when any k6 check fails. Set to "true" to enable.
+    required: false
+    default: "false"
+  working-directory:
+    description: Directory the CLI runs in; relative config, spec, and out paths resolve from here.
+    required: false
+    default: "."
+  version:
+    description: SpecWeaver release to install, either "latest" or a pinned tag such as "v1.0.0".
+    required: false
+    default: "latest"
+  node-version:
+    description: Node.js version to install for the CLI.
+    required: false
+    default: "22"
+  install-k6:
+    description: Install k6 with grafana/setup-k6-action. Set to "false" when k6 is already on PATH.
+    required: false
+    default: "true"
+  k6-version:
+    description: k6 version to install, either "latest" or a version such as "2.4.0".
+    required: false
+    default: "latest"
+
+outputs:
+  results-file:
+    description: Absolute path of the results JSON written by a successful run.
+    value: ${{ steps.run.outputs.results-file }}
+  specweaver-version:
+    description: Version of the installed SpecWeaver CLI.
+    value: ${{ steps.run.outputs.specweaver-version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve the release tarball URL
+      id: resolve
+      shell: bash
+      env:
+        SPECWEAVER_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        url="$(bash "${GITHUB_ACTION_PATH}/.github/scripts/resolve-tarball-url.sh" "${SPECWEAVER_VERSION}")"
+        printf 'url=%s\n' "${url}" >> "${GITHUB_OUTPUT}"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Set up k6
+      if: inputs.install-k6 == 'true'
+      uses: grafana/setup-k6-action@v1
+      with:
+        # The upstream action treats an empty value as "latest"; passing the
+        # literal "latest" would try to download a vlatest release. The
+        # inverted form keeps the empty string, because `a && '' || b` falls
+        # through to `b` when the middle value is falsy.
+        k6-version: ${{ inputs.k6-version != 'latest' && inputs.k6-version || '' }}
+
+    - name: Install SpecWeaver
+      id: install
+      shell: bash
+      env:
+        TARBALL_URL: ${{ steps.resolve.outputs.url }}
+      run: |
+        set -euo pipefail
+        filename="${TARBALL_URL##*/}"
+        tarball="${RUNNER_TEMP}/${filename}"
+        sums="${RUNNER_TEMP}/SHA256SUMS"
+
+        curl -fsSL --retry 3 --retry-delay 2 -o "${tarball}" "${TARBALL_URL}"
+        curl -fsSL --retry 3 --retry-delay 2 -o "${sums}" "${TARBALL_URL%/*}/SHA256SUMS"
+        (cd "${RUNNER_TEMP}" && grep " ${filename}\$" "${sums}" | sha256sum -c -)
+
+        prefix="${RUNNER_TEMP}/specweaver-cli"
+        npm install --global --prefix "${prefix}" --ignore-scripts --no-audit --no-fund "${tarball}"
+        printf '%s\n' "${prefix}/bin" >> "${GITHUB_PATH}"
+
+        version="$("${prefix}/bin/specweaver" --version)"
+        printf 'version=%s\n' "${version}" >> "${GITHUB_OUTPUT}"
+
+    - name: Run SpecWeaver
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SPECWEAVER_CONFIG: ${{ inputs.config }}
+        SPECWEAVER_VUS: ${{ inputs.vus }}
+        SPECWEAVER_DURATION: ${{ inputs.duration }}
+        SPECWEAVER_OUT: ${{ inputs.out }}
+        SPECWEAVER_FAIL_ON_CHECK_FAILURE: ${{ inputs.fail-on-check-failure }}
+        SPECWEAVER_CLI_VERSION: ${{ steps.install.outputs.version }}
+      run: |
+        set -euo pipefail
+        args=(--config "${SPECWEAVER_CONFIG}")
+        if [[ -n "${SPECWEAVER_VUS}" ]]; then args+=(--vus "${SPECWEAVER_VUS}"); fi
+        if [[ -n "${SPECWEAVER_DURATION}" ]]; then args+=(--duration "${SPECWEAVER_DURATION}"); fi
+        if [[ -n "${SPECWEAVER_OUT}" ]]; then args+=(--out "${SPECWEAVER_OUT}"); fi
+        if [[ "${SPECWEAVER_FAIL_ON_CHECK_FAILURE}" == "true" ]]; then args+=(--fail-on-check-failure); fi
+
+        specweaver "${args[@]}"
+
+        if [[ -n "${SPECWEAVER_OUT}" ]]; then
+          case "${SPECWEAVER_OUT}" in
+            /*) results="${SPECWEAVER_OUT}" ;;
+            *) results="${PWD}/${SPECWEAVER_OUT}" ;;
+          esac
+        else
+          results="${PWD}/specweaver-results.json"
+        fi
+        printf 'results-file=%s\n' "${results}" >> "${GITHUB_OUTPUT}"
+        printf 'specweaver-version=%s\n' "${SPECWEAVER_CLI_VERSION}" >> "${GITHUB_OUTPUT}"

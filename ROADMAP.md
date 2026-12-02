@@ -413,7 +413,11 @@ Claim → evidence → result:
   internet APIs.
 - The POC API is example/test infrastructure, not a supported product surface;
   it is not hardened for production, persistence, TLS, or auth flows.
-- No Docker, k6 Cloud, npm publishing, or new CI providers are introduced.
+- No Docker, k6 Cloud, npm publishing, or new CI providers were introduced at
+  P3 time. Docker (SPEC-54) and the composite GitHub Action (SPEC-55) shipped
+  later as distribution channels; GHCR image publishing is tracked in SPEC-57
+  and npm publishing stays parked in SPEC-53. k6 Cloud remains out of scope and
+  CI stays on GitHub Actions.
 - P3 does not reopen P2 scope or close deferred items implicitly.
 
 #### P3 delivery decisions (as implemented)

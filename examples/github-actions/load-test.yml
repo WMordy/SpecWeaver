@@ -1,0 +1,55 @@
+# Copy this file into .github/workflows/ of your own repository, then:
+#   1. replace `uses: ./` with `uses: WMordy/SpecWeaver@v1.0.1`
+#   2. point `config` at your own SpecWeaver config
+#   3. replace the "Start the POC API" step with your API
+#
+# Unchanged, it runs from SpecWeaver itself (the action uses the checked-in
+# copy) against the bundled POC API.
+name: Load test
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Start the POC API
+        run: |
+          node examples/poc-api/server.js &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+              echo "POC API ready after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::POC API did not become ready"
+          exit 1
+
+      - name: Run SpecWeaver
+        id: specweaver
+        uses: ./
+        with:
+          config: examples/poc-api/specweaver.config.yaml
+          vus: "1"
+          duration: 2s
+          out: specweaver-results.json
+          fail-on-check-failure: "true"
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: specweaver-results
+          path: specweaver-results.json

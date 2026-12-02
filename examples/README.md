@@ -50,6 +50,7 @@ See [its README](poc-api/README.md) for routes, seed data, and the request log.
 | [Multi-spec + explicit `baseUrl`](#multi-spec--explicit-baseurl) | [`configs/multi-spec.baseurl.yaml`](configs/multi-spec.baseurl.yaml) + [`specs/second-resource.openapi.yaml`](specs/second-resource.openapi.yaml) (new) | loading two local specs, selecting operations from both, explicit `baseUrl` | Common |
 | [Coverage warnings](#coverage-warnings) | [`poc-api/specweaver.warnings.config.yaml`](poc-api/specweaver.warnings.config.yaml) (SPEC-27, reused) | both non-fatal coverage warnings | Common |
 | [POC canonical run](#poc-canonical-run) | [`poc-api/specweaver.config.yaml`](poc-api/specweaver.config.yaml) + [`poc-api/openapi.yaml`](poc-api/openapi.yaml) (SPEC-27, reused) | live target, explicit operations, token, payload override, request logging | Common |
+| [GitHub Actions workflow](github-actions/README.md) | [`github-actions/load-test.yml`](github-actions/load-test.yml) (new) | the composite action in a workflow, artifacts, check gating | A GitHub repository |
 
 ## Zero-override `operations: all`
 
@@ -380,6 +381,7 @@ observe (for example a query-string `apiKey`) are documented in the
 | Generated multipart body (fixed boundary, placeholder for `format: binary`) | [Coverage warnings](#coverage-warnings) |
 | Machine-readable results file with per-operation checks | All examples (paths above) |
 | CI / command usage | [CI and command snippet](#ci-and-command-snippet) |
+| Composite GitHub Action | [GitHub Actions workflow](github-actions/README.md) |
 
 ## CI and command snippet
 

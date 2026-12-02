@@ -7,8 +7,10 @@ JSON.
 **Current phase:** P0 (correctness/trust), P1 (proof), P2 (zero-override), P3
 (adoption + real-k6 live proof), P4 (deferred capability expansion), and P5
 (public-release readiness, SPEC-42…51) are done and committed. v1.0.0 shipped
-on 2026-11-25 as a GitHub Release tarball; npm publishing is parked in SPEC-53.
-Phase status, work order, and limitations live
+on 2026-11-25 as a GitHub Release tarball. v1.0.1 adds the container image
+(SPEC-54) and composite GitHub Action (SPEC-55), and publishes
+`ghcr.io/wmordy/specweaver` on release tags (SPEC-57); npm publishing is parked
+in SPEC-53. Phase status, work order, and limitations live
 in [ROADMAP.md](ROADMAP.md) — do not duplicate them here. The Kanban board is
 the source of truth for ticket status; ROADMAP tables can lag it.
 
@@ -27,11 +29,16 @@ the source of truth for ticket status; ROADMAP tables can lag it.
 | `src/script/emit.ts` | Emits the dependency-free k6 script plus companion JSON data. |
 | `src/run.ts` | k6 PATH preflight/spawn, streaming output, temp-directory lifecycle. |
 | `src/results.ts` | Results JSON, console summary, warning channel, exit-code policy. |
+| `Dockerfile` | Multi-stage image: builds the CLI, installs pinned k6 with checksum verification, runs as non-root `node` with `WORKDIR /work`. |
+| `action.yml` | Composite GitHub Action: resolves and installs the release tarball, sets up k6, runs the CLI, exposes `results-file`/`specweaver-version`. |
+| `.github/scripts/resolve-tarball-url.sh` | Maps `latest` or `vX.Y.Z` to the release tarball URL and rejects anything else. |
+| `.github/workflows/ghcr-publish.yml` | Publishes `ghcr.io/wmordy/specweaver` on `v*` tags (version guard, linux/amd64, provenance + SBOM). |
+| `.github/workflows/smoke.yml` | PR/push smoke jobs: build and run the container, and run `uses: ./` with and without `install-k6`. |
 
 - `test/` — unit and integration suites (see [Test layout](#test-layout)); `test/support/` holds shared helpers.
 - `e2e/live-e2e.mjs` — live real-k6 suite (details in [e2e/README.md](e2e/README.md)).
 - `samples/` — minimal canonical configs/spec: `petstore.openapi.json`, `specweaver.config.yaml`, `specweaver.zero-override.yaml`.
-- `examples/` — runnable gallery ([README](examples/README.md)); `examples/poc-api/` holds the dependency-free test server, spec, and configs; `examples/configs/` and `examples/specs/` hold extra configs/specs.
+- `examples/` — runnable gallery ([README](examples/README.md)); `examples/poc-api/` holds the dependency-free test server, spec, and configs; `examples/configs/` and `examples/specs/` hold extra configs/specs; `examples/github-actions/` holds the consumer workflow template.
 - `.github/workflows/ci.yml` — Node 20.19 and 22 (matrix), real k6, `npm ci`, build, `npm test`, live e2e.
 
 ## Setup, build, test

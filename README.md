@@ -52,6 +52,14 @@ SpecWeaver is a Node CLI distributed as a GitHub Release tarball; it is not
 published to the npm registry. It needs **Node.js 20.19+/22.13+/23.5+/24+**,
 **npm >= 10**, and **real k6 v2.x on `PATH`**. SpecWeaver never installs k6.
 
+All three entry points take the same YAML config:
+
+| Entry point | Use it for | Setup |
+| --- | --- | --- |
+| CLI (release tarball) | Local runs, scripts, and CI steps that already have Node.js | The install steps below |
+| GitHub Action | Running SpecWeaver from a GitHub workflow | [GitHub Action](#github-action) |
+| Container image | Hosts without Node.js or k6, or a self-contained job | [Docker](#docker) |
+
 ```sh
 # 1. Install the latest release globally
 npm i -g https://github.com/WMordy/SpecWeaver/releases/latest/download/specweaver.tgz
@@ -137,6 +145,107 @@ install, build the checkout (`npm ci && npm run build`) and use
 `node dist/cli.js` instead of `specweaver`. Stop the server with `Ctrl+C`; it
 prints `poc-api shutting down` and exits `0`.
 
+## Docker
+
+The repository ships a multi-stage [`Dockerfile`](Dockerfile) that builds the
+CLI, installs a pinned k6 (`v2.4.0`), and runs as the non-root `node` user with
+`WORKDIR /work`. The image needs no Node.js or k6 on the host.
+
+```sh
+docker build -t specweaver:dev .
+```
+
+Run it against the bundled demo. The POC config uses the spec's absolute
+`http://127.0.0.1:8080` server, so the recipe below relies on Linux host
+networking and matches the container user to your uid so the results file stays
+yours:
+
+```sh
+# 1. Start the demo API on the host
+node examples/poc-api/server.js
+
+# 2. In another terminal, from the repository root
+mkdir -p /tmp/specweaver-docker-out
+docker run --rm --network host --user "$(id -u):$(id -g)" \
+  -v "$PWD:/work" -v "/tmp/specweaver-docker-out:/out" \
+  specweaver:dev \
+  --config examples/poc-api/specweaver.config.yaml \
+  --vus 1 --duration 2s --out /out/results.json
+```
+
+A healthy run exits `0`, prints the same summary as the CLI, and writes
+`/tmp/specweaver-docker-out/results.json` for the six operations (12/12 checks on
+a local run; the exact count depends on completed iterations).
+
+Mount your own project at `/work` to use your config: relative `--config`,
+`specs`, and `--out` paths resolve from `/work`. `--user "$(id -u):$(id -g)"`
+keeps mounted files writable from both sides. On macOS and Windows,
+`--network host` does not reach the host, so set the config's `baseUrl` to an
+address the container can reach (see [Base URL
+resolution](#base-url-resolution)).
+
+Release tags publish `ghcr.io/wmordy/specweaver` (`:<version>`, `:v<version>`,
+and `:latest`, linux/amd64) from
+[`.github/workflows/ghcr-publish.yml`](.github/workflows/ghcr-publish.yml), so
+after the first tagged publish you can pull instead of building:
+
+```sh
+docker pull ghcr.io/wmordy/specweaver:latest
+```
+
+If the package is still private, the pull is denied; run `docker login ghcr.io`
+with a token that can read packages.
+
+## GitHub Action
+
+[`action.yml`](action.yml) wraps the CLI for GitHub Actions: it installs the
+release tarball, sets up k6, runs the load test, and exposes the results path.
+`actions/checkout` must run first, because the action reads your config and specs
+from the workspace.
+
+```yaml
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: WMordy/SpecWeaver@v1.0.1
+        with:
+          config: specweaver.config.yaml
+          vus: "10"
+          duration: 30s
+          out: specweaver-results.json
+          fail-on-check-failure: "true"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: specweaver-results
+          path: specweaver-results.json
+```
+
+| Input | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `config` | yes | — | Config path, relative to `working-directory` unless absolute. |
+| `vus` | no | config value | Virtual users (`--vus`). |
+| `duration` | no | config value | Run duration (`--duration`). |
+| `out` | no | `specweaver-results.json` | Results path (`--out`). |
+| `fail-on-check-failure` | no | `"false"` | Pass `--fail-on-check-failure` so a failed check exits `1`. |
+| `working-directory` | no | workspace root | Directory the CLI runs in. |
+| `version` | no | `latest` | Release to install: `latest` or a tag such as `v1.0.1`. |
+| `node-version` | no | `22` | Node.js used for the CLI. |
+| `install-k6` | no | `"true"` | Set `"false"` to reuse k6 already on `PATH`. |
+| `k6-version` | no | `latest` | k6 version for `grafana/setup-k6-action`; ignored when `install-k6` is `"false"`. |
+
+| Output | Meaning |
+| --- | --- |
+| `results-file` | Absolute path of the results JSON. |
+| `specweaver-version` | Version reported by the installed CLI. |
+
+Outputs are absent when the run fails: the step exits with the CLI's status
+first. Pin `uses:` to a release tag that contains `action.yml` rather than a
+branch. The runnable template and a fuller workflow (schedule, artifacts, check
+gating) live in [`examples/github-actions/`](examples/github-actions/README.md).
+
 ## Features at a glance
 
 **Shipped** capabilities are implemented. The gallery at
@@ -173,6 +282,8 @@ are explicitly not available in v1 and link to the matching limitation in
 - [Why SpecWeaver](#why-specweaver)
 - [Install and requirements](#install-and-requirements)
 - [Quick start](#quick-start)
+- [Docker](#docker)
+- [GitHub Action](#github-action)
 - [Features at a glance](#features-at-a-glance)
 - [Contents](#contents)
 - [Examples](#examples)

@@ -184,17 +184,18 @@ keeps mounted files writable from both sides. On macOS and Windows,
 address the container can reach (see [Base URL
 resolution](#base-url-resolution)).
 
-Release tags publish `ghcr.io/wmordy/specweaver` (`:<version>`, `:v<version>`,
-and `:latest`, linux/amd64) from
+Release tags publish `ghcr.io/wmordy/specweaver` (`:1.0.1`, `:v1.0.1`, and
+`:latest`, linux/amd64) from
 [`.github/workflows/ghcr-publish.yml`](.github/workflows/ghcr-publish.yml), so
-after the first tagged publish you can pull instead of building:
+you can pull instead of building:
 
 ```sh
 docker pull ghcr.io/wmordy/specweaver:latest
+docker run --rm ghcr.io/wmordy/specweaver:latest --version   # 1.0.1
 ```
 
-If the package is still private, the pull is denied; run `docker login ghcr.io`
-with a token that can read packages.
+Pull a version tag (`:1.0.1`) for reproducible runs; `:latest` tracks the newest
+release.
 
 ## GitHub Action
 

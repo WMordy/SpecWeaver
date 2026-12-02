@@ -36,7 +36,7 @@ jobs:
       - name: Check the pinned k6 version
         run: |
           set -euo pipefail
-          expected="$(sed -n 's/^ARG K6_VERSION=//p' Dockerfile | head -n1)"
+          expected="$(awk -F= '/^ARG K6_VERSION=/{print $2; exit}' Dockerfile)"
           test -n "${expected}"
           actual="$(docker run --rm --entrypoint k6 specweaver:dev version)"
           case "${actual}" in
@@ -51,6 +51,10 @@ jobs:
       - name: Start the POC API
         run: |
           set -euo pipefail
+          if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+            echo "::error::port 8080 is already serving requests"
+            exit 1
+          fi
           node examples/poc-api/server.js > "${RUNNER_TEMP}/poc-api.log" 2>&1 &
           echo "$!" > "${RUNNER_TEMP}/poc-api.pid"
           for attempt in $(seq 1 60); do
@@ -69,6 +73,9 @@ jobs:
           set -euo pipefail
           out="${RUNNER_TEMP}/specweaver-out"
           mkdir -p "${out}"
+          # The image runs as uid 1000; the runner's mkdir output is 0755 and
+          # owned by the runner uid, so the container cannot write to it.
+          chmod 0777 "${out}"
           docker run --rm --network host \
             -v "${PWD}:/work:ro" \
             -v "${out}:/out" \
@@ -92,6 +99,17 @@ jobs:
             console.log(`container results ok: ${Object.keys(r.checks).length} operations, ${r.summary.checks.pass} checks passed`);
           ' "${RUNNER_TEMP}/specweaver-out/results.json"
 
+      - name: Stop the POC API
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/poc-api.pid" ]; then
+            pid="$(cat "${RUNNER_TEMP}/poc-api.pid")"
+            if kill -0 "${pid}" 2>/dev/null; then
+              kill "${pid}"
+              echo "stopped POC API (pid ${pid})"
+            fi
+          fi
+
   action:
     name: Composite action
     runs-on: ubuntu-latest
@@ -103,6 +121,10 @@ jobs:
       - name: Start the POC API
         run: |
           set -euo pipefail
+          if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+            echo "::error::port 8080 is already serving requests"
+            exit 1
+          fi
           node examples/poc-api/server.js > "${RUNNER_TEMP}/poc-api.log" 2>&1 &
           echo "$!" > "${RUNNER_TEMP}/poc-api.pid"
           for attempt in $(seq 1 60); do
@@ -132,8 +154,10 @@ jobs:
         run: |
           set -euo pipefail
           test -f "${RESULTS_FILE}"
-          expected="$(node -p "require('./package.json').version")"
-          test "${CLI_VERSION}" = "${expected}"
+          # The action installs the published release tarball, which can trail
+          # package.json between a version bump and its release.
+          node -e 'if (!/^\d+\.\d+\.\d+/.test(process.argv[1])) { throw new Error(`unexpected specweaver-version: ${process.argv[1]}`); }' "${CLI_VERSION}"
+          echo "action reported specweaver ${CLI_VERSION}"
           node -e '
             const fs = require("node:fs");
             const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
@@ -168,3 +192,14 @@ jobs:
             if (r.summary.checks.fail !== 0) throw new Error(`failed checks: ${r.summary.checks.fail}`);
             console.log(`skip-install results ok: ${r.summary.checks.pass} checks passed`);
           ' specweaver-action-no-k6-results.json
+
+      - name: Stop the POC API
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/poc-api.pid" ]; then
+            pid="$(cat "${RUNNER_TEMP}/poc-api.pid")"
+            if kill -0 "${pid}" 2>/dev/null; then
+              kill "${pid}"
+              echo "stopped POC API (pid ${pid})"
+            fi
+          fi

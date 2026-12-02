@@ -7,6 +7,54 @@ source of truth for ticket status and limitations; this file summarizes what
 shipped. Each bullet names the test suite, commit, or board record that covers
 it.
 
+## [1.0.1] — 2026-12-02
+
+Distribution release: the container image, composite GitHub Action, and GHCR
+publishing line (SPEC-54…58), plus the README refresh that followed v1.0.0. The
+CLI, config schema, and emitted k6 scripts are unchanged from v1.0.0 — `src/`
+has no diff since the `v1.0.0` tag — so results and exit codes are identical.
+
+### Container image (SPEC-54, commit `7d4e058`)
+
+- Multi-stage `Dockerfile`: builds the CLI, installs k6 `v2.4.0` with checksum
+  verification, runs as the non-root `node` user with `WORKDIR /work`.
+  Verified locally with `--version`, `--help`, and a 6/6 POC run via
+  `--network host`; `npm test` 414/414.
+- `.dockerignore` keeps `src/`, `test/`, and dev artifacts out of the runtime
+  layer.
+
+### Composite action (SPEC-55, commit `a04a479`)
+
+- Root `action.yml` installs the release tarball, verifies `SHA256SUMS`, runs the
+  CLI with conditional flags, and exposes `results-file` and
+  `specweaver-version`. Consumers must run `actions/checkout` first.
+- `.github/scripts/resolve-tarball-url.sh` maps `latest` or `vX.Y.Z` to the
+  release URL and rejects anything else.
+- `k6-version: latest` maps to an empty value for
+  `grafana/setup-k6-action@v1`, which then resolves the latest release. The
+  real-runner log shows `Downloading k6 version 2.4.0` rather than a `vlatest`
+  request (SPEC-55 review fix).
+
+### CI and publishing (SPEC-56 `d8d3a5b`/`a88fba6`/`23f42f6`, SPEC-57 `59802c4`)
+
+- `.github/workflows/smoke.yml` runs on `pull_request`, `push` to `master`, and
+  `workflow_dispatch`: it builds and runs the container against the POC API, and
+  runs `uses: ./` with and without `install-k6`. Both jobs are green on
+  `23f42f6` and under `workflow_dispatch`.
+- `.github/workflows/ghcr-publish.yml` publishes
+  `ghcr.io/wmordy/specweaver` on `v*` tags (`:<version>`, `:v<version>`,
+  `:latest`, linux/amd64) with `contents: read` + `packages: write`, a version
+  guard before login, and provenance/SBOM attestations.
+
+### Docs (SPEC-58, commit `1b4fe56`)
+
+- README adds a three-entry-point table, a Docker section with a verified
+  build/run recipe, and a GitHub Action section with input/output tables.
+- `examples/github-actions/` adds a runnable workflow template and gallery
+  entry; `examples/README.md` indexes it.
+- ROADMAP P3 limitations now record Docker and the action as later distribution
+  channels instead of excluding them; the AGENTS repo map covers the new files.
+
 ## [1.0.0] — 2026-11-25
 
 First public release, covering everything since the `0.1.0` scaffold. The

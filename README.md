@@ -68,16 +68,16 @@ npm i -g https://github.com/WMordy/SpecWeaver/releases/latest/download/specweave
 brew install k6
 
 # 3. Verify
-specweaver --version   # 1.0.0
+specweaver --version   # 1.0.1
 k6 version             # k6 v2.x
 ```
 
 | Channel | Command | When to use |
 | --- | --- | --- |
 | Latest release (recommended) | `npm i -g https://github.com/WMordy/SpecWeaver/releases/latest/download/specweaver.tgz` | Normal use; the URL tracks the newest release. |
-| Pinned release | `npm i -g https://github.com/WMordy/SpecWeaver/releases/download/v1.0.0/specweaver-1.0.0.tgz` | Reproducible installs; swap the tag and filename for the version you want. |
-| One-off, no install | `npm exec --yes --package=github:WMordy/SpecWeaver#v1.0.0 -- specweaver --version` | Try it without changing global packages; npm builds `dist/` via `prepare`. |
-| Project dependency | `npm i github:WMordy/SpecWeaver#v1.0.0` then `npx specweaver` | Pin SpecWeaver inside a project. |
+| Pinned release | `npm i -g https://github.com/WMordy/SpecWeaver/releases/download/v1.0.1/specweaver-1.0.1.tgz` | Reproducible installs; swap the tag and filename for the version you want. |
+| One-off, no install | `npm exec --yes --package=github:WMordy/SpecWeaver#v1.0.1 -- specweaver --version` | Try it without changing global packages; npm builds `dist/` via `prepare`. |
+| Project dependency | `npm i github:WMordy/SpecWeaver#v1.0.1` then `npx specweaver` | Pin SpecWeaver inside a project. |
 | From a checkout | `npm ci && npm run build && npm i -g .` | Contributing or modifying SpecWeaver. |
 
 Global installs from git (`npm i -g github:...`) are **not** supported: npm does

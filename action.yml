@@ -6,9 +6,13 @@
 #
 # The action's outputs are absent when the run fails: the run step exits with
 # the CLI's non-zero status, and GitHub Actions stops before writing them.
-name: SpecWeaver
+name: SpecWeaver k6 Load Test
 
 description: Run a SpecWeaver load test against an OpenAPI definition.
+
+branding:
+  icon: activity
+  color: orange
 
 inputs:
   config:

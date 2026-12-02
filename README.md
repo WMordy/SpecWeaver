@@ -68,16 +68,16 @@ npm i -g https://github.com/WMordy/SpecWeaver/releases/latest/download/specweave
 brew install k6
 
 # 3. Verify
-specweaver --version   # 1.0.1
+specweaver --version   # 1.0.2
 k6 version             # k6 v2.x
 ```
 
 | Channel | Command | When to use |
 | --- | --- | --- |
 | Latest release (recommended) | `npm i -g https://github.com/WMordy/SpecWeaver/releases/latest/download/specweaver.tgz` | Normal use; the URL tracks the newest release. |
-| Pinned release | `npm i -g https://github.com/WMordy/SpecWeaver/releases/download/v1.0.1/specweaver-1.0.1.tgz` | Reproducible installs; swap the tag and filename for the version you want. |
-| One-off, no install | `npm exec --yes --package=github:WMordy/SpecWeaver#v1.0.1 -- specweaver --version` | Try it without changing global packages; npm builds `dist/` via `prepare`. |
-| Project dependency | `npm i github:WMordy/SpecWeaver#v1.0.1` then `npx specweaver` | Pin SpecWeaver inside a project. |
+| Pinned release | `npm i -g https://github.com/WMordy/SpecWeaver/releases/download/v1.0.2/specweaver-1.0.2.tgz` | Reproducible installs; swap the tag and filename for the version you want. |
+| One-off, no install | `npm exec --yes --package=github:WMordy/SpecWeaver#v1.0.2 -- specweaver --version` | Try it without changing global packages; npm builds `dist/` via `prepare`. |
+| Project dependency | `npm i github:WMordy/SpecWeaver#v1.0.2` then `npx specweaver` | Pin SpecWeaver inside a project. |
 | From a checkout | `npm ci && npm run build && npm i -g .` | Contributing or modifying SpecWeaver. |
 
 Global installs from git (`npm i -g github:...`) are **not** supported: npm does
@@ -184,17 +184,17 @@ keeps mounted files writable from both sides. On macOS and Windows,
 address the container can reach (see [Base URL
 resolution](#base-url-resolution)).
 
-Release tags publish `ghcr.io/wmordy/specweaver` (`:1.0.1`, `:v1.0.1`, and
+Release tags publish `ghcr.io/wmordy/specweaver` (`:1.0.2`, `:v1.0.2`, and
 `:latest`, linux/amd64) from
 [`.github/workflows/ghcr-publish.yml`](.github/workflows/ghcr-publish.yml), so
 you can pull instead of building:
 
 ```sh
 docker pull ghcr.io/wmordy/specweaver:latest
-docker run --rm ghcr.io/wmordy/specweaver:latest --version   # 1.0.1
+docker run --rm ghcr.io/wmordy/specweaver:latest --version   # 1.0.2
 ```
 
-Pull a version tag (`:1.0.1`) for reproducible runs; `:latest` tracks the newest
+Pull a version tag (`:1.0.2`) for reproducible runs; `:latest` tracks the newest
 release.
 
 ## GitHub Action
@@ -210,7 +210,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: WMordy/SpecWeaver@v1.0.1
+      - uses: WMordy/SpecWeaver@v1.0.2
         with:
           config: specweaver.config.yaml
           vus: "10"
@@ -232,7 +232,7 @@ jobs:
 | `out` | no | `specweaver-results.json` | Results path (`--out`). |
 | `fail-on-check-failure` | no | `"false"` | Pass `--fail-on-check-failure` so a failed check exits `1`. |
 | `working-directory` | no | workspace root | Directory the CLI runs in. |
-| `version` | no | `latest` | Release to install: `latest` or a tag such as `v1.0.1`. |
+| `version` | no | `latest` | Release to install: `latest` or a tag such as `v1.0.2`. |
 | `node-version` | no | `22` | Node.js used for the CLI. |
 | `install-k6` | no | `"true"` | Set `"false"` to reuse k6 already on `PATH`. |
 | `k6-version` | no | `latest` | k6 version for `grafana/setup-k6-action`; ignored when `install-k6` is `"false"`. |

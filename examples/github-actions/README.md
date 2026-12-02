@@ -31,7 +31,7 @@ every push and pull request.
   `fail-on-check-failure: "true"`.
 - **Prerequisites:** a GitHub repository; for the unchanged file, run it from
   SpecWeaver. In another repository, swap `uses: ./` for
-  `uses: WMordy/SpecWeaver@v1.0.1` and replace the POC step with your API.
+  `uses: WMordy/SpecWeaver@v1.0.2` and replace the POC step with your API.
 - **Expected stdout (typical):** the action logs the normal SpecWeaver summary
   followed by `Results file: .../specweaver-results.json`; the artifact contains
   that file with `outcome: success` and six per-operation entries under
@@ -48,7 +48,7 @@ every push and pull request.
   inside it resolve from the workspace.
 - Relative `config`, spec, and `out` paths resolve from `working-directory`
   (default: the workspace root).
-- `version` takes `latest` or a release tag such as `v1.0.1`; the tag must
+- `version` takes `latest` or a release tag such as `v1.0.2`; the tag must
   contain `action.yml`.
 - `results-file` and `specweaver-version` outputs are only written on success,
   so read them in a later step as `${{ steps.specweaver.outputs.results-file }}`.

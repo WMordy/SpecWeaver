@@ -7,10 +7,12 @@ JSON.
 **Current phase:** P0 (correctness/trust), P1 (proof), P2 (zero-override), P3
 (adoption + real-k6 live proof), P4 (deferred capability expansion), and P5
 (public-release readiness, SPEC-42…51) are done and committed. v1.0.0 shipped
-on 2026-11-25 as a GitHub Release tarball. v1.0.1 adds the container image
-(SPEC-54) and composite GitHub Action (SPEC-55), and publishes
-`ghcr.io/wmordy/specweaver` on release tags (SPEC-57); npm publishing is parked
-in SPEC-53. Phase status, work order, and limitations live
+on 2026-11-25 as a GitHub Release tarball. v1.0.1 added the container image
+(SPEC-54) and composite GitHub Action (SPEC-55) and publishes
+`ghcr.io/wmordy/specweaver` on release tags (SPEC-57); v1.0.2 renames the action
+to `SpecWeaver k6 Load Test` for GitHub Marketplace, because the bare name
+belongs to an unrelated organization. npm publishing is parked in SPEC-53.
+Phase status, work order, and limitations live
 in [ROADMAP.md](ROADMAP.md) — do not duplicate them here. The Kanban board is
 the source of truth for ticket status; ROADMAP tables can lag it.
 

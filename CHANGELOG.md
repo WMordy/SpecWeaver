@@ -7,6 +7,23 @@ source of truth for ticket status and limitations; this file summarizes what
 shipped. Each bullet names the test suite, commit, or board record that covers
 it.
 
+## [1.0.2] — 2026-12-02
+
+Marketplace metadata release. No runtime, CLI, config, or emitted-script change:
+the action and image run exactly as in v1.0.1.
+
+- The composite action is renamed from `SpecWeaver` to **`SpecWeaver k6 Load
+  Test`** in [`action.yml`](action.yml). GitHub Marketplace requires an action
+  `name` to be globally unique and rejects names that match an existing user or
+  organization; the `specweaver` organization (created 2026-07-06, unrelated to
+  this project) owns that bare name, so `v1.0.1` could not be listed.
+  `uses:` paths are unaffected — consumers keep using
+  `WMordy/SpecWeaver@v1.0.2`.
+- Added `branding` (`activity` / `orange`) so the Marketplace listing and the
+  Actions UI show an icon instead of the default.
+- The Marketplace listing is published from the `v1.0.2` release; GitHub has no
+  API for it, so the opt-in happens in the release UI.
+
 ## [1.0.1] — 2026-12-02
 
 Distribution release: the container image, composite GitHub Action, and GHCR

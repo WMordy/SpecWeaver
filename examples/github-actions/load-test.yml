@@ -1,5 +1,5 @@
 # Copy this file into .github/workflows/ of your own repository, then:
-#   1. replace `uses: ./` with `uses: WMordy/SpecWeaver@v1.0.1`
+#   1. replace `uses: ./` with `uses: WMordy/SpecWeaver@v1.0.2`
 #   2. point `config` at your own SpecWeaver config
 #   3. replace the "Start the POC API" step with your API
 #
